@@ -16,6 +16,18 @@ Kali (attacker LAN) ──► OPNsense + Suricata ──► targets (lab network
 
 Full details are in [network/network.md](network/network.md): address plan, host inventory, firewall policy, and design decisions.
 
+## Network diagrams
+
+**Logical:** how the networks and VMs connect, and where traffic gets inspected.
+
+![Logical topology](network/homelab-logical.drawio.svg)
+
+**Physical:** the hardware and how it's cabled together.
+
+![Physical topology](network/homelab-physical.drawio.svg)
+
+Both files are editable in [draw.io](https://app.diagrams.net): open the `.drawio.svg` directly.
+
 ## Stack
 
 | Layer | Tools |
