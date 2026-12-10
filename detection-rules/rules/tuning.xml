@@ -1,0 +1,24 @@
+<!--
+  Tuning and suppression rules (ID range 100100-100199).
+  Deploy to: /var/ossec/etc/rules/local_rules.xml on the Wazuh manager.
+  Every rule here has a dated entry in the tuning log in detection-rules.md.
+-->
+<group name="local,tuning,">
+
+  <!-- 100100: Tailscale STUN request FROM wazuh-server. Expected, suppressed. -->
+  <rule id="100100" level="0">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature">Session Traversal Utilities for NAT</field>
+    <field name="src_ip">^192.168.100.20$</field>
+    <description>Tuning: Tailscale STUN request from wazuh-server (expected, suppressed)</description>
+  </rule>
+
+  <!-- 100101: Tailscale STUN response TO wazuh-server. Expected, suppressed. -->
+  <rule id="100101" level="0">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature">Session Traversal Utilities for NAT</field>
+    <field name="dest_ip">^192.168.100.20$</field>
+    <description>Tuning: Tailscale STUN response to wazuh-server (expected, suppressed)</description>
+  </rule>
+
+</group>
