@@ -29,17 +29,29 @@ The home network upstream is treated as untrusted WAN. Nothing on it can reach t
 | `fw01` | OPNsense firewall / router / IDS | pve02 | WAN | `10.0.0.89` | DHCP from home router (`vtnet0`) |
 | | | | LAN | `192.168.10.1` | `vtnet1` |
 | | | | LABNET | `192.168.100.1` | `vtnet2`, MTU 1450 |
-| `kali` | Attacker VM | pve02 | LAN | `192.168.10.102` | DHCP |
-| `wazuh-server` | Wazuh SIEM (manager, indexer, dashboard) | pve | LABNET | `192.168.100.20` | Static; Tailscale for remote access |
-| Metasploitable | Vulnerable target | pve | LABNET | TBD | Planned |
+| `kali` | Attacker VM | pve02 | LAN | `192.168.10.102` | DHCP; Wazuh agent `lab-kali` |
+| `wazuh-server` | Wazuh SIEM (manager, indexer, dashboard) | pve | LABNET | `192.168.100.20` | Static; Tailscale `100.97.98.47` for remote access |
+| Metasploitable 3 | Vulnerable target (Ubuntu) | pve | LABNET | `192.168.100.30` | Wazuh agent `ubuntu` |
+| `DC01` | Domain controller, `corp.bluelab.internal` | pve02 | LABNET | `192.168.100.10` | Windows Server 2022 (eval); Sysmon + Wazuh agent |
+| `WS01` | Domain-joined workstation | pve02 | LABNET | `192.168.100.40` | Windows 11 Education; Sysmon + Wazuh agent |
 | DVWA | Vulnerable web app | pve | LABNET | TBD | Planned |
 
 **Proxmox hosts**
 
 | Node | Hostname | Management IP | Hardware |
 |---|---|---|---|
-| Node 1 | `pve` | `10.0.0.53` | HP EliteDesk 705 G5 Mini · Ryzen 5 Pro 3400G · 16 GB · 256 GB NVMe |
-| Node 2 | `pve02` | `10.0.0.129` | HP EliteDesk 705 G5 Mini · Ryzen 5 Pro 3400G · 16 GB · 256 GB NVMe |
+| Node 1 | `pve` | `10.0.0.53` (labnet `192.168.100.2`) | HP EliteDesk 705 G5 Mini · Ryzen 5 Pro 3400G · 16 GB · 256 GB NVMe |
+| Node 2 | `pve02` | `10.0.0.129` (labnet `192.168.100.3`) | HP EliteDesk 705 G5 Mini · Ryzen 5 Pro 3400G · 16 GB · 256 GB NVMe |
+
+Each node also has an address on labnet so its Wazuh agent can reach the manager.
+
+**Wazuh agents:** 8 active, all on v4.14.6
+
+| Group | Agents |
+|---|---|
+| Lab | `pve`, `pve02`, `lab-kali`, `ubuntu` (Metasploitable 3) |
+| AD (default group) | `DC01`, `WS01` |
+| Home (over Tailscale) | `main-mac` (macOS, also the admin machine), `main-gaming-pc` (Windows 11) |
 
 ---
 
@@ -116,7 +128,7 @@ fw01 → syslog over UDP `514` → Wazuh (`192.168.100.20`).
 - Firewall logs decode with Wazuh's built-in pfSense rules
 
 **3. Remote administration**
-Admin laptop → Tailscale → Proxmox web UI, Wazuh dashboard, and SSH. No ports are opened on the home router.
+Admin Mac (`main-mac`) → Tailscale → Proxmox web UI, Wazuh dashboard, and SSH. No ports are opened on the home router.
 
 ---
 
@@ -138,10 +150,11 @@ Admin laptop → Tailscale → Proxmox web UI, Wazuh dashboard, and SSH. No port
 ## Planned changes
 
 - [x] Replace the LABNET allow-all rule with a default-deny policy
-- [ ] Move Metasploitable (VM 100) onto LABNET at `192.168.100.30`
+- [x] Move Metasploitable (VM 100) onto LABNET at `192.168.100.30`
 - [ ] Deploy DVWA (Docker on VM 102) at `192.168.100.31`
 - [ ] Static IPs or DHCP reservations for both Proxmox nodes
 - [ ] Tune out STUN alerts in Wazuh
 - [ ] Separate segment for targets so attacks on them are inspected even from inside the lab
 - [ ] VLAN trunking through a managed switch
-- [ ] Active Directory lab segment
+- [x] Active Directory lab: DC01 + WS01 on LABNET, with Sysmon and Wazuh agents
+- [ ] Run attacks against the domain and write up the detections
