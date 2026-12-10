@@ -2,11 +2,28 @@
 
 Custom Wazuh decoders and rules for my homelab, plus a log of every tuning decision and why I made it.
 
-Alerts come from two places:
+Alerts come from three places:
 - **Suricata on OPNsense** (network IDS), forwarded to Wazuh over syslog
-- **Wazuh agents** (host events like logins, sudo, and file changes)
+- **Linux Wazuh agents** (pve, pve02, lab-kali, Metasploitable 3): auth, sshd, PAM, sudo, and file changes
+- **Windows Wazuh agents** (DC01, WS01): Sysmon plus the Windows Security log, for the AD lab
 
-See [`../network/network.md`](/network/network.md) for how traffic and logs flow through the lab.
+All 8 agents run v4.14.6. The two home machines (main-mac, main-gaming-pc) report over Tailscale. See [`network/network.md`](network/network.md) for the full host list and how traffic and logs flow through the lab.
+
+---
+
+## Collection config
+
+These settings aren't rules, but detections depend on them. If one is missing, the matching rules can't fire.
+
+| Where | Setting | Why |
+|---|---|---|
+| Wazuh manager `ossec.conf` | `log_alert_level` = **5** (default 3) | Cuts low-severity noise. Anything below level 5 isn't stored as an alert, so useful rules that ship at level 3 need a custom rule to raise them (see Planned). |
+| DC01, WS01 agent `ossec.conf` | `<localfile>` for `Microsoft-Windows-Sysmon/Operational` (`eventchannel`) | Windows agents don't collect Sysmon by default |
+| DC01, WS01 | Sysmon v15.22, SwiftOnSecurity config | Process, network, and file telemetry with a low-noise baseline |
+| DC01 | Advanced audit policy: Kerberos Service Ticket Ops, Kerberos Auth Service, Directory Service Access, Logon, Process Creation | Most AD attacks (Kerberoasting, AS-REP roasting, spraying, DCSync) only show up in the Security log once these are on |
+| Metasploitable 3 `/etc/rsyslog.conf` | `$RepeatedMsgReduction off` | rsyslog was folding repeated failed logins into one "message repeated N times" line, which hid the source IP and kept brute-force rules from firing |
+
+Details: [AD lab part 1](writeups/ad-lab-01-domain-workstation-telemetry.md) and [the SSH brute-force detection gap](writeups/006-ssh-brute-force-detection-gap.md).
 
 ---
 
@@ -76,7 +93,7 @@ Naming it `json` makes it a sibling of the built-in JSON decoder, so Wazuh's exi
         description: 'Suricata: Alert - GPL ATTACK_RESPONSE id check returned root'
 ```
 
-Full story: [`../writeups/suricata-wazuh-pipeline.md`](../writeups/suricata-wazuh-pipeline.md)
+Full story: [`writeups/004-suricata-wazuh-pipeline.md`](writeups/004-suricata-wazuh-pipeline.md)
 
 ---
 
@@ -150,6 +167,8 @@ Every suppression gets a dated entry with the reason. If I can't justify it, it 
 | Date | Change | Rule | Reason | Scope |
 |---|---|---|---|---|
 | 2026-10-29 | Suppressed ET INFO STUN alerts | 100100, 100101 | Tailscale NAT traversal on wazuh-server. Expected, benign, about 95% of all alert volume (~8,700 alerts in one day). Verified by timestamp after restart. | `192.168.100.20` only |
+| 2026-11 | Raised `log_alert_level` from 3 to 5 | Manager config | Cut low-severity noise from the alert index. Side effect: Suricata alerts (86601, level 3) are no longer stored until a custom rule raises the ones that matter. | All agents |
+| 2026-11-13 | Turned off rsyslog repeated-message reduction on Metasploitable 3 | Host config | Fixed brute-force detection, which the default setting had silently broken. Not a suppression, but it changed what the rules can see. | `192.168.100.30` |
 
 ---
 
@@ -183,10 +202,18 @@ Deployment will eventually move into an Ansible playbook in [`../automation`](..
 ## Planned
 
 - [x] Verify and activate rules 100100 / 100101
-- [ ] Re-run the trigger test to confirm real Suricata alerts still come through
-- [ ] Investigate the ET DOS SSDP Amplification Scan alerts (216 in one day): find the source, then tune or escalate
+- [ ] Re-run the trigger test to confirm real Suricata alerts still come through. Check this first: with the alert floor at 5, level-3 Suricata alerts may not be stored at all.
+- [ ] Raise Suricata ET SCAN (and other high-value signatures) to level 6–8 with a custom rule, so they clear the alert floor and don't get buried (gap found in [writeup 007](writeups/007-attack-detect-ssh-brute-force.md))
+- [ ] Investigate the ET DOS SSDP Amplification Scan alerts (216 in one day, about once a minute during the [SSH lab](writeups/006-ssh-brute-force-detection-gap.md)): find the source, then tune or escalate
 - [ ] Review the pfSense firewall block alerts (87702) and tune or escalate
 - [ ] Suppress the ET INFO Tailscale DERP Relay alert, scoped to wazuh-server
 - [ ] Alert when a lab target hits the LABNET default-deny rule. A target trying to reach the internet could mean command-and-control (T1071) or exfiltration attempts.
 - [ ] Detection for nmap scans from the attacker LAN (T1046)
-- [ ] Detection for brute-force attempts against lab hosts (T1110)
+- [x] Validate brute-force detection against lab hosts (T1110): built-in sshd rules fire after the rsyslog fix ([writeup 007](writeups/007-attack-detect-ssh-brute-force.md))
+- [ ] Custom rule for low-and-slow guessing: a successful login after 3+ failures from the same IP (T1110)
+
+**AD lab detections** (next, once attacks against corp.bluelab.internal start)
+- [ ] Kerberoasting (T1558.003): 4769 service ticket requests with RC4 encryption
+- [ ] AS-REP roasting (T1558.004): 4768 for accounts without Kerberos pre-auth
+- [ ] Password spraying (T1110.003): many 4625/4771 failures across different accounts from one source
+- [ ] DCSync (T1003.006): 4662 replication rights used by an account that isn't a domain controller
