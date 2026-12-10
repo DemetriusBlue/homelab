@@ -31,9 +31,9 @@ Details: [AD lab part 1](writeups/ad-lab-01-domain-workstation-telemetry.md) and
 
 | ID | Type | Name | What it does | File | MITRE ATT&CK | Status |
 |---|---|---|---|---|---|---|
-| — | Decoder | `json` (Suricata syslog) | Parses Suricata eve JSON that arrives behind a syslog header | [`decoders/suricata-syslog.xml`](decoders/suricata-syslog.xml) | — | ✅ Active |
-| 100100 | Rule (tuning) | Suppress Tailscale STUN request | Drops STUN alerts *from* wazuh-server to level 0 | [`rules/tuning.xml`](rules/tuning.xml) | — | ✅ Active |
-| 100101 | Rule (tuning) | Suppress Tailscale STUN response | Drops STUN alerts *to* wazuh-server to level 0 | [`rules/tuning.xml`](rules/tuning.xml) | — | ✅ Active |
+| — | Decoder | `json` (Suricata syslog) | Parses Suricata eve JSON that arrives behind a syslog header | [`detection-rules/decoders/suricata-syslog.xml`](detection-rules/decoders/suricata-syslog.xml) | — | ✅ Active |
+| 100100 | Rule (tuning) | Suppress Tailscale STUN request | Drops STUN alerts *from* wazuh-server to level 0 | [`detection-rules/rules/tuning.xml`](detection-rules/rules/tuning.xml) | — | ✅ Active |
+| 100101 | Rule (tuning) | Suppress Tailscale STUN response | Drops STUN alerts *to* wazuh-server to level 0 | [`detection-rules/rules/tuning.xml`](detection-rules/rules/tuning.xml) | — | ✅ Active |
 
 Detection rules (ones that catch attacker behavior) will get an ATT&CK technique in that column. For example, a scan detection would map to T1046, Network Service Discovery.
 
@@ -195,7 +195,7 @@ Every suppression gets a dated entry with the reason. If I can't justify it, it 
    ```
 4. **Confirm in the dashboard** that the change did what it should, and nothing else.
 
-Deployment will eventually move into an Ansible playbook in [`../automation`](../automation).
+Deployment will eventually move into an Ansible playbook in [`automation.md`](automation.md).
 
 ---
 

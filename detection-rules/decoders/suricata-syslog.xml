@@ -1,0 +1,12 @@
+<!--
+  Suricata eve JSON forwarded from OPNsense over syslog.
+  Deploy to: /var/ossec/etc/decoders/local_decoder.xml on the Wazuh manager.
+
+  Named "json" so it's a sibling of Wazuh's built-in JSON decoder, which lets
+  the stock Suricata rules (86600/86601, decoded_as json) match unchanged.
+  See detection-rules.md and writeups/004-suricata-wazuh-pipeline.md.
+-->
+<decoder name="json">
+  <program_name>^suricata</program_name>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>

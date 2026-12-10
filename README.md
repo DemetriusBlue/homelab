@@ -36,6 +36,8 @@ Both files are editable in [draw.io](https://app.diagrams.net): open the `.drawi
 | Firewall / routing | OPNsense |
 | Network detection | Suricata (ET Open rules) |
 | SIEM / HIDS | Wazuh (manager, indexer, dashboard) |
+| Endpoint telemetry | Sysmon (SwiftOnSecurity config), Windows Security auditing |
+| Directory | Active Directory (Windows Server 2022, `corp.bluelab.internal`) |
 | Attacker | Kali Linux |
 | Remote access | Tailscale |
 | Hardware | 2× HP EliteDesk 705 G5 Mini (Ryzen 5 Pro 3400G, 16 GB RAM, 256 GB NVMe) |
@@ -56,17 +58,24 @@ Each writeup covers what I set out to do, what broke, how I found it, and what I
 
 | Writeup | Summary |
 |---|---|
-| [Making OPNsense the Gateway for My Lab Network](writeups/opnsense-labnet-gateway.md) | Moving the lab network's gateway from a Proxmox node to OPNsense, then tracing a "nothing pings" problem hop by hop across a VXLAN tunnel to a firewall rule that was saved but never applied. |
-| [Getting Suricata Alerts from OPNsense into Wazuh](writeups/suricata-wazuh-pipeline.md) | Building the IDS-to-SIEM pipeline and fixing eight separate breaks, ending with a custom Wazuh decoder for Suricata JSON behind a syslog header. |
+| [Resolving a "Disk Is Mounted" Error During Proxmox Reinstall](writeups/001-lvm-disk-mount-error.md) | A reinstall blocked by leftover LVM volumes from a failed install, and why `mount` didn't show them. |
+| [Getting OPNsense and Kali Talking to Each Other](writeups/002-opnsense-kali-network-troubleshooting.md) | Kali couldn't reach OPNsense's LAN even though the IPs looked right. The cause was a bridge mismatch. |
+| [Making OPNsense the Gateway for My Lab Network](writeups/003-opnsense-labnet-gateway.md) | Moving the lab network's gateway from a Proxmox node to OPNsense, then tracing a "nothing pings" problem hop by hop across a VXLAN tunnel to a firewall rule that was saved but never applied. |
+| [Getting Suricata Alerts from OPNsense into Wazuh](writeups/004-suricata-wazuh-pipeline.md) | Building the IDS-to-SIEM pipeline and fixing eight separate breaks, ending with a custom Wazuh decoder for Suricata JSON behind a syslog header. |
+| [Wazuh Agents Disconnected After Moving the Labnet Gateway](writeups/005-wazuh-agents-disconnected.md) | Both Proxmox hosts dropped off Wazuh after the gateway change. `ip route get` showed where their traffic was really going. |
+| [SSH Brute Force vs. Wazuh: Why My Alerts Never Fired](writeups/006-ssh-brute-force-detection-gap.md) | Brute-force detection was silently broken by an rsyslog default, a kernel bug, and a VXLAN MTU mismatch. Found and fixed all three. |
+| [Attack & Detect: Recon and SSH Brute Force](writeups/007-attack-detect-ssh-brute-force.md) | Running nmap and Hydra against Metasploitable 3, and measuring what Suricata and Wazuh caught, what they missed, and why. |
+| [AD Lab Part 1: Domain, Workstation, and Telemetry](writeups/ad-lab-01-domain-workstation-telemetry.md) | Building DC01 and WS01 for `corp.bluelab.internal`, then wiring up Sysmon, Wazuh agents, and audit policy so AD attacks show up in the SIEM. |
 
 ## Repository layout
 
 ```
-homelab-soc/
-├── network/            # Network design, diagram, address plan
-├── writeups/           # Build and troubleshooting writeups
-├── detection-rules/    # Custom Wazuh decoders and rules
-└── automation/         # Scripts and tools for the lab
+homelab/
+├── network/              # Network design, diagrams, address plan
+├── writeups/             # Build and troubleshooting writeups
+├── detection-rules/      # Custom Wazuh decoders and rules (XML)
+├── detection-rules.md    # Rule inventory, tuning log, and planned detections
+└── automation.md         # Scripts and tools for the lab
 ```
 
 ## Roadmap
@@ -76,8 +85,11 @@ homelab-soc/
 - [x] Suricata IDS on the inside interfaces
 - [x] Suricata and firewall logs flowing into Wazuh
 - [x] Tune noisy alerts (starting with Tailscale STUN traffic)
-- [ ] Deploy Metasploitable and DVWA as targets
-- [ ] Run attack scenarios (nmap, Metasploit, web attacks) and write up the investigations
+- [x] Deploy Metasploitable 3 as a target
+- [x] First attack-and-detect lab: recon and SSH brute force against Metasploitable 3
+- [x] Active Directory lab: DC01 + WS01 with Sysmon and Wazuh agents
+- [ ] Attack the domain (Kerberoasting, password spraying, DCSync) and write up the detections
+- [ ] Deploy DVWA and run web attacks
 - [ ] Replace the temporary allow-all lab firewall rule with specific rules
 - [ ] Python port scanner integrated with the lab
 - [ ] Active Directory lab for Windows detection practice
